@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+
+{% block title %}Budgets | ExpenseWise AI{% endblock %}
+
+{% block content %}
+    <section class="page-heading">
+        <div>
+            <p class="eyebrow">PLAN YOUR SPENDING</p>
+            <h1>Monthly budgets</h1>
+            <p class="muted">Set category limits and keep your spending on track.</p>
+        </div>
+        <a class="button button-primary" href="{{ url_for('budgets.create_budget') }}">+ Add budget</a>
+    </section>
+
+    <form class="month-filter" method="get" action="{{ url_for('budgets.list_budgets') }}">
+        <label for="month">Review month</label>
+        <input id="month" name="month" type="month" value="{{ selected_month }}" required>
+        <button class="button button-secondary" type="submit">View month</button>
+    </form>
+
+    <section class="budget-summary-grid" aria-label="Monthly budget summary">
+        <article class="summary-card">
+            <p>Total monthly budget</p>
+            <strong>${{ "%.2f"|format(summary["total_budget"]) }}</strong>
+            <span>Allocated for {{ selected_month }}</span>
+        </article>
+        <article class="summary-card">
+            <p>Total amount spent</p>
+            <strong class="amount-expense">${{ "%.2f"|format(summary["total_spent"]) }}</strong>
+            <span>All expenses during the month</span>
+        </article>
+        <article class="summary-card">
+            <p>Remaining budget</p>
+            <strong class="{% if summary['remaining'] < 0 %}amount-expense{% else %}amount-income{% endif %}">${{ "%.2f"|format(summary["remaining"]) }}</strong>
+            <span>Allocated budget minus expenses</span>
+        </article>
+        <article class="summary-card">
+            <p>Budget utilization</p>
+            <strong>{{ "%.1f"|format(summary["utilization"]) }}%</strong>
+            <span>Spending compared with allocation</span>
+        </article>
+    </section>
+
+    <section class="panel">
+        <div class="section-heading">
+            <div>
+                <h2>Category progress</h2>
+                <p class="muted">Spending is matched to expenses recorded in each budget category.</p>
+            </div>
+        </div>
+        {% if summary["category_budgets"] %}
+            <div class="budget-list">
+                {% for budget in summary["category_budgets"] %}
+                    <article class="budget-item">
+                        <div class="budget-item-heading">
+                            <div>
+                                <h3>{{ budget["category"] }}</h3>
+                                <p class="muted">${{ "%.2f"|format(budget["spent"]) }} spent of ${{ "%.2f"|format(budget["amount"]) }}</p>
+                            </div>
+                            <span class="budget-status budget-status-{{ budget['status'] }}">
+                                {% if budget["status"] == "exceeded" %}Exceeded{% elif budget["status"] == "warning" %}Near limit{% else %}On track{% endif %}
+                            </span>
+                        </div>
+                        <div class="progress-track" role="progressbar" aria-label="{{ budget['category'] }} budget used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ budget['progress']|round|int }}">
+                            <div class="progress-fill progress-{{ budget['status'] }}" style="width: {{ budget['progress'] }}%"></div>
+                        </div>
+                        <div class="budget-item-footer">
+                            <span>{{ "%.1f"|format(budget["percentage"]) }}% used</span>
+                            <span>
+                                {% if budget["remaining"] >= 0 %}${{ "%.2f"|format(budget["remaining"]) }} remaining{% else %}${{ "%.2f"|format(-budget["remaining"]) }} over budget{% endif %}
+                            </span>
+                        </div>
+                        <div class="row-actions budget-actions">
+                            <a class="text-link" href="{{ url_for('budgets.edit_budget', budget_id=budget['id']) }}">Edit</a>
+                            <form method="post" action="{{ url_for('budgets.delete_budget', budget_id=budget['id']) }}" onsubmit="return confirm('Delete this monthly budget?');">
+                                <button class="text-button text-button-danger" type="submit">Delete</button>
+                            </form>
+                        </div>
+                    </article>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="empty-state">
+                <p>No budgets have been set for {{ selected_month }}.</p>
+                <a class="button button-primary" href="{{ url_for('budgets.create_budget') }}">Create a monthly budget</a>
+            </div>
+        {% endif %}
+    </section>
+{% endblock %}

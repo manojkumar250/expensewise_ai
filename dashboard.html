@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard | ExpenseWise AI{% endblock %}
+
+{% block content %}
+    <section class="page-heading">
+        <div>
+            <p class="eyebrow">OVERVIEW</p>
+            <h1>Welcome back, {{ g.user["username"] }}</h1>
+            <p class="muted">Here is your personal finance snapshot.</p>
+        </div>
+        <a class="button button-primary" href="{{ url_for('transactions.create_transaction') }}">+ Add transaction</a>
+    </section>
+
+    <section class="summary-grid" aria-label="Financial summary">
+        <article class="summary-card">
+            <p>Total income</p>
+            <strong class="amount-income">${{ "%.2f"|format(total_income) }}</strong>
+            <span>All recorded income</span>
+        </article>
+        <article class="summary-card">
+            <p>Total expenses</p>
+            <strong class="amount-expense">${{ "%.2f"|format(total_expenses) }}</strong>
+            <span>All recorded expenses</span>
+        </article>
+        <article class="summary-card summary-card-accent">
+            <p>Available balance</p>
+            <strong>${{ "%.2f"|format(balance) }}</strong>
+            <span>Income minus expenses</span>
+        </article>
+        <article class="summary-card">
+            <p>Total savings</p>
+            <strong>${{ "%.2f"|format(total_savings) }}</strong>
+            <span>Current remaining balance</span>
+        </article>
+    </section>
+
+    <section class="panel budget-dashboard-panel">
+        <div class="section-heading">
+            <div>
+                <h2>This month's budget</h2>
+                <p class="muted">Budget progress and category alerts</p>
+            </div>
+            <a class="text-link" href="{{ url_for('budgets.list_budgets', month=budget_summary['month']) }}">Manage budgets</a>
+        </div>
+        <div class="budget-overview">
+            <div><span>Total monthly budget</span><strong>${{ "%.2f"|format(budget_summary["total_budget"]) }}</strong></div>
+            <div><span>Amount spent</span><strong>${{ "%.2f"|format(budget_summary["total_spent"]) }}</strong></div>
+            <div><span>Budget remaining</span><strong class="{% if budget_summary['remaining'] < 0 %}amount-expense{% else %}amount-income{% endif %}">${{ "%.2f"|format(budget_summary["remaining"]) }}</strong></div>
+            <div><span>Utilization</span><strong>{{ "%.1f"|format(budget_summary["utilization"]) }}%</strong></div>
+        </div>
+        {% set alert_budgets = budget_summary["category_budgets"]|selectattr("status", "ne", "safe")|list %}
+        {% if alert_budgets %}
+            <div class="budget-alerts" aria-label="Budget alerts">
+                {% for budget in alert_budgets %}
+                    <p class="budget-alert budget-alert-{{ budget['status'] }}" role="status">
+                        {% if budget["status"] == "exceeded" %}
+                            {{ budget["category"] }} budget exceeded: ${{ "%.2f"|format(budget["spent"]) }} spent of ${{ "%.2f"|format(budget["amount"]) }}.
+                        {% else %}
+                            {{ budget["category"] }} budget warning: {{ "%.1f"|format(budget["percentage"]) }}% used (${{ "%.2f"|format(budget["remaining"]) }} remaining).
+                        {% endif %}
+                    </p>
+                {% endfor %}
+            </div>
+        {% elif not budget_summary["category_budgets"] %}
+            <p class="muted budget-empty-note">No budget set for this month yet. Add one to start tracking category spending.</p>
+        {% endif %}
+    </section>
+
+    <section class="panel financial-health-panel">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">LOCAL FINANCIAL ASSISTANT</p>
+                <h2>Your financial health</h2>
+                <p class="muted">{{ financial_analysis["health"] }}</p>
+            </div>
+            <a class="button button-secondary" href="{{ url_for('assistant.index') }}">Ask the assistant</a>
+        </div>
+        <div class="health-metrics">
+            <div>
+                <span>Income vs. expenses</span>
+                <strong class="{% if financial_snapshot['balance'] < 0 %}amount-expense{% else %}amount-income{% endif %}">
+                    ${{ "%.2f"|format(financial_snapshot["balance"]) }} balance
+                </strong>
+            </div>
+            <div>
+                <span>Savings percentage</span>
+                <strong>
+                    {% if financial_snapshot["savings_percentage"] is not none %}
+                        {{ "%.1f"|format(financial_snapshot["savings_percentage"]) }}%
+                    {% else %}Not available{% endif %}
+                </strong>
+            </div>
+            <div>
+                <span>Budget utilization</span>
+                <strong>
+                    {% if financial_snapshot["budget_utilization"] is not none %}
+                        {{ "%.1f"|format(financial_snapshot["budget_utilization"]) }}%
+                    {% else %}No budget set{% endif %}
+                </strong>
+            </div>
+            <div>
+                <span>Spending vs. same period last month</span>
+                <strong>{{ financial_analysis["trend"]["direction"]|capitalize }}</strong>
+            </div>
+        </div>
+        <div class="health-details">
+            <div>
+                <h3>Spending estimate</h3>
+                <p>{{ financial_analysis["prediction_text"] }}</p>
+            </div>
+            <div>
+                <h3>Personalized ideas</h3>
+                <ul class="insight-list">
+                    {% for suggestion in financial_analysis["suggestions"][:2] %}
+                        <li>{{ suggestion }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            <div>
+                <h3>Unusual expenses</h3>
+                {% if financial_analysis["anomalies"] %}
+                    <ul class="insight-list">
+                        {% for anomaly in financial_analysis["anomalies"] %}
+                            <li>
+                                ${{ "%.2f"|format(anomaly["amount"]) }} in {{ anomaly["category"] }}
+                                on {{ anomaly["date"] }}: {{ anomaly["reason"] }}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p>No transaction met the unusual-spending rule. This check needs enough prior same-category transactions to establish a baseline.</p>
+                {% endif %}
+            </div>
+        </div>
+        <p class="assistant-disclaimer">Insights are based only on your recorded transactions and are informational, not financial advice.</p>
+    </section>
+
+    <section class="panel">
+        <div class="section-heading">
+            <div>
+                <h2>Recent transactions</h2>
+                <p class="muted">Your latest recorded activity</p>
+            </div>
+            <a class="text-link" href="{{ url_for('transactions.list_transactions') }}">View all</a>
+        </div>
+        {% if recent_transactions %}
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Description</th>
+                            <th>Category</th>
+                            <th>Type</th>
+                            <th class="numeric">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for transaction in recent_transactions %}
+                            <tr>
+                                <td>{{ transaction["transaction_date"] }}</td>
+                                <td>{{ transaction["description"] or "—" }}</td>
+                                <td>{{ transaction["category"] }}</td>
+                                <td><span class="type-badge type-{{ transaction['type'] }}">{{ transaction["type"]|capitalize }}</span></td>
+                                <td class="numeric amount-{{ transaction['type'] }}">${{ "%.2f"|format(transaction["amount"]) }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="empty-state">
+                <p>No transactions yet. Add your first income or expense to see your finances here.</p>
+                <a class="button button-primary" href="{{ url_for('transactions.create_transaction') }}">Add your first transaction</a>
+            </div>
+        {% endif %}
+    </section>
+{% endblock %}

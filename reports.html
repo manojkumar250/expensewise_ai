@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+
+{% block title %}Financial reports | ExpenseWise AI{% endblock %}
+
+{% block content %}
+    <section class="page-heading">
+        <div>
+            <p class="eyebrow">YOUR FINANCIAL PICTURE</p>
+            <h1>Reports &amp; analytics</h1>
+            <p class="muted">Explore your income, expenses, and spending patterns.</p>
+        </div>
+        <a class="button button-secondary" href="{{ export_url }}">Download CSV</a>
+    </section>
+
+    <form class="analytics-filters" id="report-filters" method="get" action="{{ url_for('reports.index') }}">
+        <div class="form-field">
+            <label for="report-month">Month</label>
+            <select id="report-month" name="month">
+                {% for month_number, month_label in months %}
+                    <option value="{{ month_number }}" {% if filters["month"] == month_number %}selected{% endif %}>{{ month_label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-field">
+            <label for="report-year">Year</label>
+            <select id="report-year" name="year">
+                {% for year in years %}
+                    <option value="{{ year }}" {% if filters["year"] == year %}selected{% endif %}>{{ year }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-field">
+            <label for="report-category">Category</label>
+            <select id="report-category" name="category">
+                <option value="all" {% if not filters["category"] %}selected{% endif %}>All categories</option>
+                {% for category in categories %}
+                    <option value="{{ category }}" {% if filters["category"] == category %}selected{% endif %}>{{ category }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button class="button button-primary" type="submit">Update report</button>
+    </form>
+
+    <section class="report-summary-grid" aria-label="Monthly financial summary">
+        <article class="summary-card">
+            <p>Monthly income</p>
+            <strong class="amount-income">${{ "%.2f"|format(report["income"]) }}</strong>
+            <span>{{ "%02d"|format(filters["month"]) }}/{{ filters["year"] }}</span>
+        </article>
+        <article class="summary-card">
+            <p>Monthly expenses</p>
+            <strong class="amount-expense">${{ "%.2f"|format(report["expenses"]) }}</strong>
+            <span>{{ "%02d"|format(filters["month"]) }}/{{ filters["year"] }}</span>
+        </article>
+        <article class="summary-card">
+            <p>Monthly savings</p>
+            <strong class="{% if report['savings'] < 0 %}amount-expense{% else %}amount-income{% endif %}">${{ "%.2f"|format(report["savings"]) }}</strong>
+            <span>Income minus expenses</span>
+        </article>
+        <article class="summary-card">
+            <p>Monthly balance</p>
+            <strong>${{ "%.2f"|format(report["balance"]) }}</strong>
+            <span>Income minus expenses</span>
+        </article>
+        <article class="summary-card">
+            <p>Most expensive category</p>
+            {% if report["most_expensive_category"] %}
+                <strong class="report-text-value">{{ report["most_expensive_category"]["category"] }}</strong>
+                <span>${{ "%.2f"|format(report["most_expensive_category"]["total"]) }} this month</span>
+            {% else %}
+                <strong class="report-text-value">—</strong>
+                <span>No expenses for this selection</span>
+            {% endif %}
+        </article>
+        <article class="summary-card">
+            <p>Highest spending month</p>
+            {% if report["highest_spending_month"] %}
+                <strong class="report-text-value">{{ report["highest_spending_month"]["label"] }}</strong>
+                <span>${{ "%.2f"|format(report["highest_spending_month"]["expenses"]) }} in {{ filters["year"] }}</span>
+            {% else %}
+                <strong class="report-text-value">—</strong>
+                <span>No expenses for this year</span>
+            {% endif %}
+        </article>
+    </section>
+
+    <script id="report-chart-data" type="application/json">{{ chart_data|tojson }}</script>
+    <section class="chart-grid" aria-label="Financial charts">
+        <article class="panel chart-panel">
+            <div class="section-heading">
+                <div><h2>Income vs. expenses</h2><p class="muted">Monthly totals for {{ filters["year"] }}</p></div>
+            </div>
+            <div class="chart-container"><canvas id="income-expense-chart" aria-label="Monthly income and expense bar chart"></canvas></div>
+        </article>
+        <article class="panel chart-panel">
+            <div class="section-heading">
+                <div><h2>Expense categories</h2><p class="muted">Category share for {{ chart_data["selectedMonth"] }} {{ filters["year"] }}</p></div>
+            </div>
+            <div class="chart-container chart-container-doughnut"><canvas id="category-chart" aria-label="Category-wise expense doughnut chart"></canvas></div>
+        </article>
+        <article class="panel chart-panel">
+            <div class="section-heading">
+                <div><h2>Spending trend</h2><p class="muted">Expense trend for {{ filters["year"] }}</p></div>
+            </div>
+            <div class="chart-container"><canvas id="spending-trend-chart" aria-label="Monthly spending trend line chart"></canvas></div>
+        </article>
+        <article class="panel chart-panel">
+            <div class="section-heading">
+                <div><h2>{{ chart_data["selectedMonth"] }} comparison</h2><p class="muted">Income, expenses, and savings for the selected month</p></div>
+            </div>
+            <div class="chart-container"><canvas id="monthly-comparison-chart" aria-label="Selected month income and expense comparison chart"></canvas></div>
+        </article>
+    </section>
+
+    <section class="panel monthly-table-panel">
+        <div class="section-heading">
+            <div>
+                <h2>Monthly financial summary</h2>
+                <p class="muted">Income, expenses, and savings across {{ filters["year"] }}</p>
+            </div>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr><th>Month</th><th class="numeric">Income</th><th class="numeric">Expenses</th><th class="numeric">Savings / balance</th></tr>
+                </thead>
+                <tbody>
+                    {% for row in report["monthly_summary"] %}
+                        <tr>
+                            <td>{{ row["label"] }}</td>
+                            <td class="numeric amount-income">${{ "%.2f"|format(row["income"]) }}</td>
+                            <td class="numeric amount-expense">${{ "%.2f"|format(row["expenses"]) }}</td>
+                            <td class="numeric {% if row['savings'] < 0 %}amount-expense{% else %}amount-income{% endif %}">${{ "%.2f"|format(row["savings"]) }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="panel monthly-table-panel">
+        <div class="section-heading">
+            <div>
+                <h2>Transactions for {{ chart_data["selectedMonth"] }} {{ filters["year"] }}</h2>
+                <p class="muted">{% if filters["category"] %}Filtered by {{ filters["category"] }}{% else %}All categories{% endif %}</p>
+            </div>
+        </div>
+        {% if report["transactions"] %}
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr><th>Date</th><th>Type</th><th>Category</th><th>Description</th><th class="numeric">Amount</th><th>Payment method</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for transaction in report["transactions"] %}
+                            <tr>
+                                <td>{{ transaction["transaction_date"] }}</td>
+                                <td><span class="type-badge type-{{ transaction['type'] }}">{{ transaction["type"]|capitalize }}</span></td>
+                                <td>{{ transaction["category"] }}</td>
+                                <td>{{ transaction["description"] or "—" }}</td>
+                                <td class="numeric amount-{{ transaction['type'] }}">${{ "%.2f"|format(transaction["amount"]) }}</td>
+                                <td>{{ transaction["payment_method"] }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="empty-state">No transactions match the selected month and filters.</p>
+        {% endif %}
+    </section>
+{% endblock %}
+
+{% block scripts %}
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script src="{{ url_for('static', filename='js/reports.js') }}" defer></script>
+{% endblock %}

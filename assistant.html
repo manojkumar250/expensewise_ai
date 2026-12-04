@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+
+{% block title %}AI financial assistant | ExpenseWise AI{% endblock %}
+
+{% block content %}
+    <section class="page-heading">
+        <div>
+            <p class="eyebrow">PRIVATE, LOCAL ANALYSIS</p>
+            <h1>Financial assistant</h1>
+            <p class="muted">Ask questions about your recorded finances. Your data stays in this app and is not sent to an AI provider.</p>
+        </div>
+    </section>
+
+    <section class="health-metrics assistant-snapshot" aria-label="Current financial snapshot">
+        <div>
+            <span>Income this month</span>
+            <strong class="amount-income">${{ "%.2f"|format(snapshot["income"]) }}</strong>
+        </div>
+        <div>
+            <span>Expenses this month</span>
+            <strong class="amount-expense">${{ "%.2f"|format(snapshot["expenses"]) }}</strong>
+        </div>
+        <div>
+            <span>Balance</span>
+            <strong class="{% if snapshot['balance'] < 0 %}amount-expense{% else %}amount-income{% endif %}">${{ "%.2f"|format(snapshot["balance"]) }}</strong>
+        </div>
+        <div>
+            <span>Savings percentage</span>
+            <strong>{% if snapshot["savings_percentage"] is not none %}{{ "%.1f"|format(snapshot["savings_percentage"]) }}%{% else %}Not available{% endif %}</strong>
+        </div>
+    </section>
+
+    <div class="assistant-layout">
+        <section class="panel assistant-chat-panel">
+            <div class="section-heading">
+                <div>
+                    <h2>Ask about your finances</h2>
+                    <p class="muted">Answers use transparent calculations from your account data.</p>
+                </div>
+            </div>
+            <form method="post" class="assistant-question-form">
+                <label for="question">Your question</label>
+                <textarea id="question" name="question" rows="3" maxlength="500" required placeholder="For example: Where am I spending the most?">{{ question }}</textarea>
+                <div class="assistant-form-footer">
+                    <span class="muted">Maximum 500 characters</span>
+                    <button class="button button-primary" type="submit">Ask assistant</button>
+                </div>
+            </form>
+
+            <div class="suggested-questions">
+                <p class="muted">Try asking:</p>
+                <button class="suggested-question" type="button" data-question="Where am I spending the most?">Where am I spending the most?</button>
+                <button class="suggested-question" type="button" data-question="How much did I spend this month?">How much did I spend this month?</button>
+                <button class="suggested-question" type="button" data-question="How can I save more money?">How can I save more money?</button>
+                <button class="suggested-question" type="button" data-question="Which category has increased the most?">Which category has increased the most?</button>
+                <button class="suggested-question" type="button" data-question="Am I staying within my budget?">Am I staying within my budget?</button>
+                <button class="suggested-question" type="button" data-question="Can you estimate my upcoming expenses?">Can you estimate my upcoming expenses?</button>
+                <button class="suggested-question" type="button" data-question="Did I have any unusual expenses?">Did I have any unusual expenses?</button>
+            </div>
+
+            {% if answer %}
+                <div class="assistant-answer" role="status">
+                    <p class="eyebrow">ANSWER</p>
+                    <p class="assistant-question-summary"><strong>You asked:</strong> {{ question }}</p>
+                    <p>{{ answer }}</p>
+                </div>
+            {% endif %}
+        </section>
+
+        <aside class="panel assistant-insights-panel">
+            <p class="eyebrow">THIS MONTH</p>
+            <h2>Financial health</h2>
+            <p>{{ analysis["health"] }}</p>
+            <div class="assistant-insight-row">
+                <span>Budget utilization</span>
+                <strong>{% if snapshot["budget_utilization"] is not none %}{{ "%.1f"|format(snapshot["budget_utilization"]) }}%{% else %}No budget set{% endif %}</strong>
+            </div>
+            <div class="assistant-insight-row">
+                <span>Recorded spending trend</span>
+                <strong>{{ analysis["trend"]["direction"]|capitalize }}</strong>
+            </div>
+            {% if snapshot["top_category"] %}
+                <div class="assistant-insight-row">
+                    <span>Highest expense category</span>
+                    <strong>{{ snapshot["top_category"][0] }} · ${{ "%.2f"|format(snapshot["top_category"][1]) }}</strong>
+                </div>
+            {% endif %}
+            <h3>Improvement suggestions</h3>
+            <ul class="insight-list">
+                {% for suggestion in analysis["suggestions"] %}
+                    <li>{{ suggestion }}</li>
+                {% endfor %}
+            </ul>
+            <h3>Upcoming expense estimate</h3>
+            <p>{{ analysis["prediction_text"] }}</p>
+            <h3>Unusual expense check</h3>
+            {% if analysis["anomalies"] %}
+                <ul class="insight-list">
+                    {% for anomaly in analysis["anomalies"] %}
+                        <li>
+                            <strong>${{ "%.2f"|format(anomaly["amount"]) }} · {{ anomaly["category"] }}</strong>
+                            on {{ anomaly["date"] }}. {{ anomaly["reason"] }}
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p>No expense met the outlier rule. At least three earlier expenses in the same category are required for comparison.</p>
+            {% endif %}
+        </aside>
+    </div>
+    <p class="assistant-disclaimer">This local assistant uses simple, explainable rules. Predictions and suggestions are estimates, not professional financial advice. It does not decide whether a purchase was necessary or whether an unusual charge is invalid.</p>
+{% endblock %}
+
+{% block scripts %}
+    <script src="{{ url_for('static', filename='js/assistant.js') }}" defer></script>
+{% endblock %}

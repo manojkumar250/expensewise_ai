@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block title %}{{ "Edit" if budget else "Add" }} budget | ExpenseWise AI{% endblock %}
+
+{% block content %}
+    <section class="page-heading">
+        <div>
+            <p class="eyebrow">MONTHLY PLAN</p>
+            <h1>{{ "Edit budget" if budget else "Create a budget" }}</h1>
+            <p class="muted">Allocate a spending limit to one expense category for a month.</p>
+        </div>
+    </section>
+
+    <section class="panel form-panel">
+        <form method="post" class="transaction-form">
+            <div class="form-grid">
+                <div class="form-field">
+                    <label for="category">Expense category</label>
+                    <select id="category" name="category" required>
+                        <option value="">Choose a category</option>
+                        {% for category in categories %}
+                            <option value="{{ category }}" {% if values["category"] == category %}selected{% endif %}>{{ category }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-field">
+                    <label for="amount">Monthly budget amount</label>
+                    <div class="amount-input">
+                        <span aria-hidden="true">$</span>
+                        <input id="amount" name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" value="{{ values['amount'] }}" placeholder="0.00" required>
+                    </div>
+                </div>
+                <div class="form-field">
+                    <label for="month">Month</label>
+                    <input id="month" name="month" type="month" value="{{ values['month'] }}" required>
+                </div>
+            </div>
+            <div class="form-actions">
+                <a class="button button-secondary" href="{{ url_for('budgets.list_budgets', month=values['month']) }}">Cancel</a>
+                <button class="button button-primary" type="submit">{{ "Save changes" if budget else "Create budget" }}</button>
+            </div>
+        </form>
+    </section>
+{% endblock %}

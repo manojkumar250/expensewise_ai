@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f7fb">
+    <title>{% block title %}ExpenseWise AI{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="app-layout{% if not g.user %} app-layout-guest{% endif %}">
+        <header class="site-header">
+            <a class="brand" href="{{ url_for('index') }}">
+                <span class="brand-mark" aria-hidden="true">EW</span>
+                <span>ExpenseWise <span class="brand-accent">AI</span></span>
+            </a>
+            {% if g.user %}
+                <p class="header-note">Your personal finance workspace</p>
+            {% else %}
+                <nav class="guest-nav" aria-label="Account navigation">
+                    <a href="{{ url_for('auth.login') }}">Log in</a>
+                    <a class="button button-primary" href="{{ url_for('auth.register') }}">Create account</a>
+                </nav>
+            {% endif %}
+        </header>
+
+        {% if g.user %}
+            <details class="site-sidebar" open>
+                <summary class="sidebar-toggle">Menu <span aria-hidden="true">v</span></summary>
+                <div class="sidebar-content">
+                    <div class="sidebar-user">
+                        <span class="user-avatar" aria-hidden="true">{{ g.user["username"][:1]|upper }}</span>
+                        <span class="sidebar-user-copy">
+                            <strong>{{ g.user["username"] }}</strong>
+                            <small>Personal account</small>
+                        </span>
+                    </div>
+                    <p class="sidebar-label">WORKSPACE</p>
+                    <nav class="site-nav" aria-label="Main navigation">
+                        <a class="nav-link{% if request.endpoint == 'dashboard' %} is-active{% endif %}" href="{{ url_for('dashboard') }}" {% if request.endpoint == 'dashboard' %}aria-current="page"{% endif %}>
+                            <span class="nav-icon" aria-hidden="true">D</span>Dashboard
+                        </a>
+                        <a class="nav-link{% if request.endpoint and request.endpoint.startswith('transactions.') %} is-active{% endif %}" href="{{ url_for('transactions.list_transactions') }}" {% if request.endpoint and request.endpoint.startswith('transactions.') %}aria-current="page"{% endif %}>
+                            <span class="nav-icon" aria-hidden="true">T</span>Transactions
+                        </a>
+                        <a class="nav-link{% if request.endpoint and request.endpoint.startswith('budgets.') %} is-active{% endif %}" href="{{ url_for('budgets.list_budgets') }}" {% if request.endpoint and request.endpoint.startswith('budgets.') %}aria-current="page"{% endif %}>
+                            <span class="nav-icon" aria-hidden="true">B</span>Budgets
+                        </a>
+                        <a class="nav-link{% if request.endpoint and request.endpoint.startswith('reports.') %} is-active{% endif %}" href="{{ url_for('reports.index') }}" {% if request.endpoint and request.endpoint.startswith('reports.') %}aria-current="page"{% endif %}>
+                            <span class="nav-icon" aria-hidden="true">R</span>Reports
+                        </a>
+                        <a class="nav-link{% if request.endpoint and request.endpoint.startswith('assistant.') %} is-active{% endif %}" href="{{ url_for('assistant.index') }}" {% if request.endpoint and request.endpoint.startswith('assistant.') %}aria-current="page"{% endif %}>
+                            <span class="nav-icon nav-icon-ai" aria-hidden="true">AI</span>AI assistant
+                        </a>
+                    </nav>
+                    <a class="button button-primary sidebar-action" href="{{ url_for('transactions.create_transaction') }}">+ Add transaction</a>
+                    <form action="{{ url_for('auth.logout') }}" method="post" class="sidebar-logout">
+                        <button class="nav-link logout-link" type="submit"><span class="nav-icon" aria-hidden="true">-</span>Log out</button>
+                    </form>
+                </div>
+            </details>
+        {% endif %}
+
+        <main class="page-shell">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    <ul class="flash-list" aria-live="polite">
+                        {% for category, message in messages %}
+                            <li class="message message-{{ category }}">{{ message }}</li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+            {% endwith %}
+            {% if error %}
+                <p class="message message-error" role="alert">{{ error }}</p>
+            {% endif %}
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+    <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>
